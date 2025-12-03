@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use itertools::Itertools;
-use rand::distributions::Uniform;
+use rand::distr::Uniform;
 use rand::prelude::*;
 use standard_dist::StandardDist;
 
@@ -13,7 +13,7 @@ enum Coin {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, StandardDist)]
 struct Die<const N: u32> {
-    #[distribution(Uniform::new(0, N))]
+    #[distribution(Uniform::new(0, N).unwrap())]
     value: u32,
 }
 
@@ -31,14 +31,14 @@ enum Fancy {
         d8: Die<8>,
         d12: Die<12>,
 
-        #[distribution(once Uniform<f64> = Uniform::new(-1.0, 1.0))]
+        #[distribution(once Uniform<f64> = Uniform::new(-1.0, 1.0).unwrap())]
         float: f64,
     },
 }
 
 #[test]
 fn test_fancy() {
-    let mut rng = StdRng::from_entropy();
+    let mut rng = StdRng::from_os_rng();
 
     let mut d6_counts: HashMap<u32, u32> = HashMap::new();
     let mut d8_counts: HashMap<u32, u32> = HashMap::new();
@@ -51,7 +51,7 @@ fn test_fancy() {
     let mut weighted_count = 0;
 
     for _ in 0..100000 {
-        let fancy: Fancy = rng.gen();
+        let fancy: Fancy = rng.random();
 
         match fancy {
             Fancy::Unit => {}
@@ -109,6 +109,7 @@ fn test_fancy() {
 }
 
 #[derive(Debug, Clone, StandardDist)]
+#[allow(dead_code)]
 enum Generics<T, U> {
     Unit,
     One(u32),
@@ -119,7 +120,7 @@ enum Generics<T, U> {
 
 #[test]
 fn test_generic() {
-    let _gen: Generics<Coin, Die<6>> = random();
+    let _gen: Generics<Coin, Die<6>> = rand::random();
     // TODO: fill in tests. For now we're content that if it compiles, it
     // works.
 }

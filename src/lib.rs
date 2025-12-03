@@ -5,7 +5,7 @@ distribution for your types via a derive macro.
 # Usage examples
 
 ```
-use rand::distributions::Uniform;
+use rand::distr::Uniform;
 use standard_dist::StandardDist;
 
 // Select heads or tails with equal probability
@@ -27,7 +27,7 @@ struct Coins {
 // a field
 #[derive(Debug, Clone, Copy, PartialEq, Eq, StandardDist)]
 struct Die {
-    #[distribution(Uniform::from(1..=6))]
+    #[distribution(Uniform::try_from(1..=6).unwrap())]
     value: u8
 }
 
@@ -92,11 +92,11 @@ attribute:
 ```rust
 use std::collections::HashMap;
 use standard_dist::StandardDist;
-use rand::distributions::Uniform;
+use rand::distr::Uniform;
 
 #[derive(StandardDist)]
 struct Die {
-    #[distribution(Uniform::from(1..=6))]
+    #[distribution(Uniform::try_from(1..=6).unwrap())]
     value: u8
 }
 
@@ -188,11 +188,11 @@ sometimes be necessary when using generic types.
 ```rust
 use std::collections::HashMap;
 use standard_dist::StandardDist;
-use rand::distributions::Uniform;
+use rand::distr::Uniform;
 
 #[derive(StandardDist)]
 struct Die {
-    #[distribution(Uniform<u8> = Uniform::from(1..=6))]
+    #[distribution(Uniform<u8> = Uniform::try_from(1..=6).unwrap())]
     value: u8
 }
 
@@ -232,17 +232,17 @@ use std::collections::HashMap;
 use std::time::{Instant, Duration};
 use standard_dist::StandardDist;
 use rand::prelude::*;
-use rand::distributions::Uniform;
+use rand::distr::Uniform;
 
 #[derive(StandardDist)]
 struct Die {
-    #[distribution(Uniform::from(1..=6))]
+    #[distribution(Uniform::try_from(1..=6).unwrap())]
     value: u8
 }
 
 #[derive(StandardDist)]
 struct CachedDie {
-    #[distribution(once Uniform<u8> = Uniform::from(1..=6))]
+    #[distribution(once Uniform<u8> = Uniform::try_from(1..=6).unwrap())]
     value: u8
 }
 
@@ -252,7 +252,7 @@ fn timed<T>(task: impl FnOnce() -> T) -> (T, Duration) {
 }
 
 // Count the 6s
-let mut rng = StdRng::from_entropy();
+let mut rng = StdRng::from_os_rng();
 
 let (count, plain_die_duration) = timed(|| (0..600000)
     .map(|_| rng.gen())
@@ -318,7 +318,9 @@ struct FieldDistributionBinding<'a> {
 /// Given a list of fields (as from a struct or enum variant), return a list
 /// of all the types of those fields, paired with the associated distribution
 /// types.
-fn fields_types(fields: &Fields) -> impl Iterator<Item = syn::Result<FieldDistributionBinding>> {
+fn fields_types(
+    fields: &Fields,
+) -> impl Iterator<Item = syn::Result<FieldDistributionBinding<'_>>> {
     fields.iter().filter_map(|field| {
         field_distribution(field)
             .map(|spec| {
@@ -441,9 +443,9 @@ fn field_distribution(field: &Field) -> syn::Result<FieldDistributionSpec> {
         .find(|attr| attr.path.is_ident("distribution"))
     {
         None => Ok(FieldDistributionSpec {
-            init: parse_quote! {::rand::distributions::Standard},
+            init: parse_quote! {::rand::distr::StandardUniform},
             container: Some(FieldDistributionContainer {
-                ty: parse_quote! {::rand::distributions::Standard},
+                ty: parse_quote! {::rand::distr::StandardUniform},
                 storage: FieldDistributionStorage::Local,
             }),
         }),
@@ -675,7 +677,7 @@ pub fn standard_dist(item: TokenStream) -> TokenStream {
             |FieldDistributionBinding {
                  field_type,
                  distribution_type,
-             }| quote!( #distribution_type: ::rand::distributions::Distribution<#field_type> ),
+             }| quote!( #distribution_type: ::rand::distr::Distribution<#field_type> ),
         );
 
         let type_bindings = type_bindings.chain(
@@ -690,7 +692,7 @@ pub fn standard_dist(item: TokenStream) -> TokenStream {
     };
 
     let distribution_impl = quote! {
-        impl #impl_generics ::rand::distributions::Distribution<#type_ident #ty_generics> for ::rand::distributions::Standard
+        impl #impl_generics ::rand::distr::Distribution<#type_ident #ty_generics> for ::rand::distr::StandardUniform
             #where_clause
         {
             fn sample<R: ::rand::Rng + ?::std::marker::Sized>(&self, #rng: &mut R) -> #type_ident #ty_generics {
